@@ -50,7 +50,7 @@ DeerFlow has newly integrated the intelligent search and crawling toolset indepe
 If you use Claude Code, Codex, Cursor, Windsurf, or another coding agent, you can hand it the setup instructions in one sentence:
 
 ```text
-Help me clone DeerFlow if needed, then bootstrap it for local development by following https://raw.githubusercontent.com/bytedance/deer-flow/main/Install.md
+Help me clone Super Deer Flow if needed, then bootstrap it for local development by following https://raw.githubusercontent.com/aaasjp/super-deer-flow/main/Install.md
 ```
 
 That prompt is intended for coding agents. It tells the agent to clone the repo if needed, choose Docker when available, and stop with the exact next command plus any missing config the user still needs to provide.
@@ -58,8 +58,8 @@ That prompt is intended for coding agents. It tells the agent to clone the repo 
 ## Quick Start
 
 ```bash
-git clone https://github.com/bytedance/deer-flow.git
-cd deer-flow
+git clone https://github.com/aaasjp/super-deer-flow.git
+cd super-deer-flow
 make setup          # interactive wizard: writes config.yaml and .env (about 2 minutes)
 ```
 
@@ -193,4 +193,4 @@ Your unwavering commitment and expertise have been the driving force behind Deer
 
 ## Star History
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=bytedance/deer-flow&type=Date)](https://star-history.dera.page/#bytedance/deer-flow&Date)
+[![Star History Chart](https://star-history.dera.page/svg?repos=aaasjp/super-deer-flow&type=Date)](https://star-history.dera.page/#aaasjp/super-deer-flow&Date)
