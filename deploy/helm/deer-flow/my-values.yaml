@@ -1,0 +1,27 @@
+# DeerFlow Helm values for k3s deployment
+# 使用: helm install deer-flow deploy/helm/deer-flow -n deer-flow -f deploy/helm/deer-flow/my-values.yaml
+
+# -- 镜像仓库配置
+image:
+  registry: harbor.haier.net/s04656
+  tag: latest
+  pullPolicy: IfNotPresent
+  pullSecrets:
+    - name: harbor-regcred
+  # 镜像名称（与 harbor 中的命名一致）
+  gatewayImage: deer-flow-backend
+  frontendImage: deer-flow-frontend
+  provisionerImage: deer-flow-provisioner
+
+# -- 公共镜像不覆盖 repository，由 containerd registries.yaml 自动走 mirror
+# （k3s 已配置 /etc/rancher/k3s/registries.yaml: docker.io → docker.1ms.run）
+# postgres:16、redis:7-alpine、nginx:alpine、busybox:1.36 均使用 chart 默认值
+
+# -- nginx 外部入口
+ingress:
+  enabled: true
+  className: traefik    # k3s 自带 traefik
+  host: "deer-flow.local"   # TODO: 替换为实际域名
+  # 暂不启用 TLS
+  tls:
+    enabled: false
