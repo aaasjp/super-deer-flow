@@ -53,6 +53,11 @@ WORKDIR /app
 # Copy backend source code
 COPY backend ./backend
 
+# Public skills baked into the image at /app/skills/public. Helm leaves this path
+# unmounted unless skills.existingClaim or skills.configMap overrides it; Compose
+# still bind-mounts the checkout's skills/ over /app/skills for local edits.
+COPY skills/public ./skills/public
+
 # Install dependencies with cache mount
 # `redis` is always installed because Docker Compose defaults the stream bridge
 # to Redis (DEER_FLOW_STREAM_BRIDGE_REDIS_URL); it is an optional extra elsewhere
@@ -120,6 +125,9 @@ WORKDIR /app
 
 # Copy backend with pre-built virtualenv from builder
 COPY --from=builder /app/backend ./backend
+
+# Public skills from the builder stage (source of ensure_public_skill_projection).
+COPY --from=builder /app/skills /app/skills
 
 # Expose Gateway API port.
 EXPOSE 8001

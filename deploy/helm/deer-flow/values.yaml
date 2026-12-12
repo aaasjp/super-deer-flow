@@ -357,9 +357,10 @@ persistence:
     accessMode: ReadWriteOnce  # Use ReadWriteMany (NFS/etc.) for multi-node
     size: 10Gi
 
-# -- Skills library mounted at /app/skills. Default: emptyDir (skills disabled).
-#    Populate via an existing PVC or ConfigMap, or bake skills into a custom
-#    gateway image. Provisioner PVC mode references this same claim when set.
+# -- Skills library at /app/skills. Default: use the public skills baked into
+#    the Gateway image (skills/public → /app/skills/public). Set existingClaim
+#    or configMap to override that tree with a read-only mount. Provisioner PVC
+#    mode references the same claim when existingClaim is set.
 skills:
   enabled: false
   existingClaim: ""

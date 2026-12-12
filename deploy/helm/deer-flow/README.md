@@ -485,11 +485,12 @@ kubectl -n deer-flow exec deploy/deer-flow-provisioner -- curl -s localhost:8002
   (namespace get/create). It uses in-cluster service-account creds — no
   kubeconfig mount. The unused update/pods-exec/events verbs were dropped
   (audited against `docker/provisioner/app.py`).
-- **Skills.** Disabled by default (emptyDir at `/app/skills`). Populate via
-  `skills.existingClaim` or `skills.configMap`, or bake skills into a custom
-  gateway image. A ConfigMap needs `skills.configMapItems` to lay out skill
-  directories: its keys cannot contain `/`, so each item maps a key to a path
-  such as `public/<name>/SKILL.md`.
+- **Skills.** The Gateway image ships `skills/public` at `/app/skills/public`.
+  With neither `skills.existingClaim` nor `skills.configMap`, the chart leaves
+  that path unmounted so the image contents stay visible. Set either value to
+  override with a read-only PVC or ConfigMap. A ConfigMap needs
+  `skills.configMapItems` to lay out skill directories: its keys cannot contain
+  `/`, so each item maps a key to a path such as `public/<name>/SKILL.md`.
 
 ## Security
 

@@ -88,6 +88,8 @@ BUILD_INPUT_PATHS = [
     "backend/extensions/sources/demo/README.md",
     "backend/extensions/sources/demo/src/demo/__init__.py",
     "backend/extensions/sources/demo/src/demo/_native.so",
+    # Baked into the Gateway image at /app/skills/public (backend/Dockerfile).
+    "skills/public/bootstrap/SKILL.md",
 ]
 
 # A directory inside an extension snapshot; refused files must stay out at any depth.

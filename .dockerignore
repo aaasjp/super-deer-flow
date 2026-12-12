@@ -59,7 +59,11 @@ tests/
 scripts/
 logs/
 docker/
-skills/
+# Keep skills/public for the Gateway image; exclude everything else under skills/.
+# `skills/` alone would exclude the directory and block re-inclusion of children.
+skills/*
+!skills/public/
+!skills/public/**
 frontend/.next
 frontend/node_modules
 # Frontend unit tests can import fixtures outside frontend/ (for example, examples/),

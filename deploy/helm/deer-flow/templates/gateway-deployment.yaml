@@ -275,9 +275,14 @@ spec:
               mountPath: /app/backend/config.yaml
               subPath: config.yaml
               readOnly: true
+            {{- if or .Values.skills.existingClaim .Values.skills.configMap }}
+            # Optional override of the image-baked /app/skills/public tree.
+            # Without a claim or ConfigMap the container keeps the image contents;
+            # an emptyDir here would hide them.
             - name: skills
               mountPath: /app/skills
               readOnly: true
+            {{- end }}
             - name: home
               mountPath: /app/backend/.deer-flow
               subPath: deer-flow
@@ -295,20 +300,20 @@ spec:
         - name: extensions-seed
           configMap:
             name: {{ include "deer-flow.fullname" . }}-extensions
+        {{- if or .Values.skills.existingClaim .Values.skills.configMap }}
         - name: skills
           {{- if .Values.skills.existingClaim }}
           persistentVolumeClaim:
             claimName: {{ .Values.skills.existingClaim }}
-          {{- else if .Values.skills.configMap }}
+          {{- else }}
           configMap:
             name: {{ .Values.skills.configMap }}
             {{- with .Values.skills.configMapItems }}
             items:
               {{- toYaml . | nindent 14 }}
             {{- end }}
-          {{- else }}
-          emptyDir: {}
           {{- end }}
+        {{- end }}
         - name: home
           {{- if .Values.persistence.home.enabled }}
           persistentVolumeClaim:

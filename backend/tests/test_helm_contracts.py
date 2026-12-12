@@ -523,6 +523,15 @@ def _skills_volume(*settings: str) -> dict:
     return next(volume for volume in gateway["spec"]["template"]["spec"]["volumes"] if volume["name"] == "skills")
 
 
+def test_skills_default_keeps_image_baked_tree() -> None:
+    """No claim/ConfigMap: leave /app/skills unmounted so the image tree stays visible."""
+    gateway = _by_kind(_render_chart(), "Deployment", "-gateway")
+    pod = gateway["spec"]["template"]["spec"]
+    assert all(volume["name"] != "skills" for volume in pod["volumes"])
+    mounts = next(container for container in pod["containers"] if container["name"] == "gateway")["volumeMounts"]
+    assert all(mount.get("mountPath") != "/app/skills" for mount in mounts)
+
+
 def test_skills_config_map_mounts_flat_without_items() -> None:
     assert _skills_volume("skills.configMap=platform-skills") == {"name": "skills", "configMap": {"name": "platform-skills"}}
 
@@ -539,6 +548,13 @@ def test_skills_config_map_items_lay_out_skill_directories() -> None:
     assert volume["configMap"] == {
         "name": "platform-skills",
         "items": [{"key": "tools.SKILL.md", "path": "public/tools/SKILL.md"}, {"key": "tools.helper.py", "path": "public/tools/helper.py"}],
+    }
+
+
+def test_skills_existing_claim_overrides_image_tree() -> None:
+    assert _skills_volume("skills.existingClaim=deer-flow-skills") == {
+        "name": "skills",
+        "persistentVolumeClaim": {"claimName": "deer-flow-skills"},
     }
 
 
