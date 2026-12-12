@@ -121,6 +121,11 @@ WORKDIR /app
 # Copy backend with pre-built virtualenv from builder
 COPY --from=builder /app/backend ./backend
 
+# Copy public skills into the image so the gateway can serve them without
+# an external PVC or ConfigMap. Only the public/ directory is included;
+# custom/ skills are gitignored and must be supplied externally.
+COPY skills/public/ /app/skills/public/
+
 # Expose Gateway API port.
 EXPOSE 8001
 

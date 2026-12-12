@@ -91,7 +91,7 @@ docker build --provenance=false \
 docker push harbor.haier.net/s04656/deer-flow-provisioner:latest
 ```
 
-### 1.3 Backend 镜像（含 PostgreSQL 支持）
+### 1.3 Backend 镜像（含 PostgreSQL 支持 + Skills）
 
 - **Dockerfile**: `backend/Dockerfile`
 - **架构**: 3 阶段多阶段构建
@@ -99,6 +99,41 @@ docker push harbor.haier.net/s04656/deer-flow-provisioner:latest
   - **dev**：保留编译器工具链，用于开发容器
   - **runtime**：生产镜像，不含编译工具链（减小约 200 MB）
 - **基础镜像**: `python:3.12-slim-bookworm`、`ghcr.io/astral-sh/uv:0.11.1`、`docker:cli`
+
+#### Build Args 说明
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `UV_EXTRAS` | (空) | 可选依赖，`postgres` 启用 PostgreSQL 支持 |
+| `APT_MIRROR` | (空) | Debian apt 镜像地址 |
+| `UV_INDEX_URL` | pypi.org | PyPI 镜像地址 |
+| `NPM_REGISTRY` | registry.npmjs.org | npm 镜像地址 |
+| `UV_IMAGE` | ghcr.io/astral-sh/uv:0.11.1 | uv 源码镜像 |
+
+#### 前置 1：修复 `.dockerignore`（skills 目录 + SKILL.md 被排除）
+
+`.dockerignore` 有两处规则会阻止 skills 进入镜像：
+
+1. `skills/` — 整个 skills 目录被排除，Docker 构建上下文不包含它
+2. `*.md` — 所有 Markdown 文件被排除，导致 skills 的 `SKILL.md` 定义文件无法进入
+
+需要做两处修改：
+
+```diff
+- skills/
++ skills/custom/          # 只排除自定义技能，public/ 允许进入
+```
+
+```diff
+ *.md                     # 在已有例外后追加一行
+ !frontend/README.md
+ !backend/README.md
++!skills/public/**/*.md   # skills 定义文件（SKILL.md）必须保留
+```
+
+> `.dockerignore` 第二处已预先存在，无需重复修改。
+
+#### 构建
 
 ```bash
 # 1. 拉取基础镜像
@@ -111,7 +146,8 @@ docker tag docker.1ms.run/library/docker:cli docker:cli
 docker pull ghcr.io/astral-sh/uv:0.11.1          # ghcr.io 可直接访问
 
 # 2. 构建（从仓库根目录执行，UV_EXTRAS=postgres 启用 PostgreSQL）
-docker build --no-cache --provenance=false \
+#    不要加 --no-cache，利用 Docker 层缓存可大幅加速
+docker build --provenance=false \
   --build-arg UV_EXTRAS=postgres \
   --build-arg APT_MIRROR=mirrors.aliyun.com \
   --build-arg UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ \
@@ -123,16 +159,6 @@ docker build --no-cache --provenance=false \
 # 3. 推送
 docker push harbor.haier.net/s04656/deer-flow-backend:latest
 ```
-
-#### Build Args 说明
-
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `UV_EXTRAS` | (空) | 可选依赖，`postgres` 启用 PostgreSQL 支持 |
-| `APT_MIRROR` | (空) | Debian apt 镜像地址 |
-| `UV_INDEX_URL` | pypi.org | PyPI 镜像地址 |
-| `NPM_REGISTRY` | registry.npmjs.org | npm 镜像地址 |
-| `UV_IMAGE` | ghcr.io/astral-sh/uv:0.11.1 | uv 源码镜像 |
 
 #### 故障：`uv sync --locked` 失败
 
@@ -247,10 +273,11 @@ helm version
 
 ### 3.2 创建 my-values.yaml
 
-在 `deploy/helm/deer-flow/my-values.yaml` 创建自定义配置：
+在 `deploy/helm/deer-flow/my-values.yaml` 创建自定义配置，包含四个部分：
+
+**镜像与拉取凭证：**
 
 ```yaml
-# DeerFlow Helm values for k3s deployment on aiit (10.129.114.43)
 image:
   registry: harbor.haier.net/s04656
   tag: latest
@@ -260,10 +287,11 @@ image:
   gatewayImage: deer-flow-backend
   frontendImage: deer-flow-frontend
   provisionerImage: deer-flow-provisioner
+```
 
-# 公共镜像不覆盖 repository，由 k3s containerd registries.yaml 自动走 mirror
-# postgres:16、redis:7-alpine、nginx:alpine、busybox:1.36 均使用 chart 默认值
+**Ingress 入口：**
 
+```yaml
 ingress:
   enabled: true
   className: traefik
@@ -272,9 +300,97 @@ ingress:
     enabled: false
 ```
 
-> **关键**：公共镜像（postgres、redis、nginx、busybox）**不要**在 values 中覆盖为 `docker.1ms.run/library/...`，否则会绕过 containerd 的 mirror 机制。保持默认的 docker.io 地址，由 `registries.yaml` 自动路由。
+**模型密钥（注入为环境变量，config.yaml 中用 `$变量名` 引用）：**
 
-### 3.3 执行部署
+```yaml
+secrets:
+  GLM_API_KEY: "apikey-6983f9cde4b0c281d943b404"
+```
+
+**完整 config.yaml（覆盖默认配置，主要是 models 列表和 sandbox/tools）：**
+
+```yaml
+config: |
+  config_version: 69
+  log_level: info
+  recursion_limit: 100
+  max_recursion_limit: 1000
+  knowledge_base:
+    enabled: false
+    scope_selection_enabled: false
+  models:
+    - name: GLM-5.3-Flash
+      display_name: GLM-5.3-Flash
+      use: langchain_openai:ChatOpenAI
+      model: GLM-5.3-Flash
+      api_key: $GLM_API_KEY
+      base_url: https://modelapi-test.haier.net/model/v1
+      request_timeout: 600.0
+  scheduler:
+    enabled: false
+    tool_enabled: false
+  sandbox:
+    # ... 使用 values.yaml 默认值 ...
+  database:
+    backend: postgres
+    postgres_url: $DATABASE_URL
+    # ...
+  stream_bridge:
+    type: redis
+  # ... 其余配置（checkpointer、run、memory、tools 等）使用 chart 默认值 ...
+```
+
+> **关键**：
+> - `config:` 是整段字符串替换，不是字段合并，所以必须包含完整 config.yaml 内容。上面的省略部分直接沿用 `values.yaml` 默认即可。
+> - 公共镜像（postgres、redis、nginx、busybox）**不要**在 values 中覆盖为 `docker.1ms.run/library/...`，否则会绕过 containerd 的 mirror 机制。保持默认的 docker.io 地址，由 `registries.yaml` 自动路由。
+
+### 3.3 Skills 机制：镜像烘焙 + 条件挂载
+
+Skills 文件不通过外部 PVC 或 ConfigMap 挂载，而是直接烘焙到 Backend 镜像中，并修改 Helm 模板让挂载变为可选。
+
+**设计原理：**
+
+原 Helm 模板中，gateway 容器的 skills 卷始终被挂载。当 `skills.existingClaim` 和 `skills.configMap` 都未配置时，fallthrough 到 `emptyDir: {}`——一个空的临时目录挂在 `/app/skills`，会**覆盖**镜像中可能存在的 skills 文件。
+
+**改动 1：Dockerfile 烘焙 skills**
+
+```dockerfile
+# backend/Dockerfile runtime 阶段新增
+COPY skills/public/ /app/skills/public/
+```
+
+构建后镜像内 `/app/skills/public/` 包含 23 个技能目录（`academic-paper-review`、`data-analysis` 等）。
+
+> **注意**：必须在构建前修复 `.dockerignore`（见 1.3 前置步骤），否则 skills 无法进入构建上下文。
+
+**改动 2：Helm 模板改为条件挂载**
+
+`gateway-deployment.yaml` 中 skills 的 volumeMount 和 volume 都加上条件：
+
+```yaml
+# volumeMounts 部分
+{{- if or .Values.skills.existingClaim .Values.skills.configMap }}
+- name: skills
+  mountPath: /app/skills
+  readOnly: true
+{{- end }}
+
+# volumes 部分
+{{- if or .Values.skills.existingClaim .Values.skills.configMap }}
+- name: skills
+  persistentVolumeClaim: ...   # 或 configMap
+{{- end }}
+```
+
+**效果：**
+
+| 场景 | 行为 |
+|------|------|
+| 未配置外部 skills（默认） | 无 volume 挂载 → `/app/skills` 使用镜像内置的 23 个技能 |
+| `skills.configMap` 已设置 | ConfigMap 挂载到 `/app/skills`（覆盖内置） |
+| `skills.existingClaim` 已设置 | PVC 挂载到 `/app/skills`（覆盖内置） |
+
+### 3.4 执行部署
 
 ```bash
 cd /home/songjianping/projects/super-deer-flow
@@ -284,7 +400,7 @@ helm install deer-flow deploy/helm/deer-flow \
   -f deploy/helm/deer-flow/my-values.yaml
 ```
 
-### 3.4 部署结果
+### 3.5 部署结果
 
 ```bash
 kubectl -n deer-flow get pods
@@ -316,7 +432,7 @@ Ingress：
 |------|-------|---------|
 | deer-flow.local | traefik | 10.129.114.43:80 |
 
-### 3.5 故障修复：nginx ImagePullBackOff
+### 3.6 故障修复：nginx ImagePullBackOff
 
 `helm install` 后 nginx Pod 报 `ImagePullBackOff`。
 
@@ -412,6 +528,8 @@ kubectl -n deer-flow get pods
 | nginx `ImagePullBackOff` | 覆盖了 repository 绕过 containerd mirror | 去掉 my-values 中公共镜像的 repository 覆盖 |
 | curl 返回 404 | 缺少 Host 头 | `curl -H "Host: deer-flow.local"` |
 | Mac ping 通但浏览器不通 | 浏览器 DoH 绕过 hosts | SSH 隧道或关闭浏览器 DoH |
+| Gateway 容器 `/app/skills` 为空 | 1. `.dockerignore` 中 `skills/` 排除了整个目录 2. `*.md` 排除了 `SKILL.md` 3. Helm 模板 `emptyDir: {}` 覆盖了镜像内置文件 | 1. `skills/` → `skills/custom/` 2. 加 `!skills/public/**/*.md` 到 `.dockerignore` 3. gateway-deployment.yaml 中 skills 卷改为条件挂载（无外部 source 时不挂）
+| 更新镜像后 Pod 还是旧的 | `pullPolicy: IfNotPresent` + `latest` tag 不会重新拉取 | `sudo crictl rmi <image>` 删旧镜像后重启 Pod |
 
 ---
 
@@ -749,6 +867,12 @@ sudo systemctl restart k3s
 # 清理未使用的镜像
 sudo crictl rmi --prune
 ```
+
+> **更新镜像注意事项**：`my-values.yaml` 中 `pullPolicy: IfNotPresent` + `latest` tag 组合下，`rollout restart` 不会重新拉取镜像（节点上已有 `latest` 缓存）。重新构建 + 推送后，需要先删除节点上的旧镜像再重启：
+> ```bash
+> sudo crictl rmi harbor.haier.net/s04656/deer-flow-backend:latest
+> kubectl -n deer-flow rollout restart deployment deer-flow-deer-flow-gateway
+> ```
 
 ### 存储管理
 

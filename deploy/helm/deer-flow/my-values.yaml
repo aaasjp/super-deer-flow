@@ -25,3 +25,113 @@ ingress:
   # 暂不启用 TLS
   tls:
     enabled: false
+
+# -- 第三方 API Key 等凭证，自动注入为 gateway 容器环境变量
+secrets:
+  GLM_API_KEY: "apikey-6983f9cde4b0c281d943b404"
+
+# -- 完整的 config.yaml（覆盖 values.yaml 默认值）
+config: |
+  config_version: 69
+  log_level: info
+  recursion_limit: 100
+  max_recursion_limit: 1000
+
+  # Optional provider-agnostic knowledge capability and custom-agent scope selector.
+  knowledge_base:
+    enabled: false
+    scope_selection_enabled: false
+
+  models:
+    - name: GLM-5.3-Flash
+      display_name: GLM-5.3-Flash
+      use: langchain_openai:ChatOpenAI
+      model: GLM-5.3-Flash
+      api_key: $GLM_API_KEY
+      base_url: https://modelapi-test.haier.net/model/v1
+      request_timeout: 600.0
+
+  scheduler:
+    enabled: false
+    tool_enabled: false
+
+  sandbox:
+    use: deerflow.community.aio_sandbox:AioSandboxProvider
+    prewarm: false
+    prewarm_max_concurrent: 1
+    provisioner_url: http://provisioner:8002
+    provisioner_api_key: $PROVISIONER_API_KEY
+    image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
+    port: 8080
+    replicas: 3
+
+  database:
+    backend: postgres
+    postgres_url: $DATABASE_URL
+    pool_recycle: 300
+    command_timeout: 30
+
+  checkpointer:
+    type: postgres
+    connection_string: $DATABASE_URL
+
+  stream_bridge:
+    type: redis
+
+  run_ownership:
+    heartbeat_enabled: true
+  run_events:
+    backend: db
+
+  memory:
+    backend_config:
+      retrieval_index_path: /var/lib/deerflow/memory-index
+
+  verification:
+    receipts_enabled: true
+    receipts_render_mode: "delegation_only"
+    judge_enabled: false
+    judge_model_name: null
+
+  tool_groups:
+    - name: web
+    - name: file:read
+    - name: file:write
+    - name: bash
+
+  tools:
+    - name: web_search
+      group: web
+      use: deerflow.community.ddg_search.tools:web_search_tool
+      max_results: 5
+    - name: web_fetch
+      group: web
+      use: deerflow.community.jina_ai.tools:web_fetch_tool
+      timeout: 10
+    - name: image_search
+      group: web
+      use: deerflow.community.image_search.tools:image_search_tool
+      max_results: 5
+    - name: ls
+      group: file:read
+      use: deerflow.sandbox.tools:ls_tool
+    - name: read_file
+      group: file:read
+      use: deerflow.sandbox.tools:read_file_tool
+    - name: glob
+      group: file:read
+      use: deerflow.sandbox.tools:glob_tool
+      max_results: 200
+    - name: grep
+      group: file:read
+      use: deerflow.sandbox.tools:grep_tool
+      max_results: 100
+    - name: write_file
+      group: file:write
+      use: deerflow.sandbox.tools:write_file_tool
+    - name: str_replace
+      group: file:write
+      use: deerflow.sandbox.tools:str_replace_tool
+    - name: bash
+      group: bash
+      use: deerflow.sandbox.tools:bash_tool

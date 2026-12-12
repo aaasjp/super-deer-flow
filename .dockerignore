@@ -59,7 +59,7 @@ tests/
 scripts/
 logs/
 docker/
-skills/
+skills/custom/
 frontend/.next
 frontend/node_modules
 # Frontend unit tests can import fixtures outside frontend/ (for example, examples/),
@@ -97,6 +97,7 @@ frontend/*.pem
 !README.md
 !frontend/README.md
 !backend/README.md
+!skills/public/**/*.md
 
 # Extension manager snapshots must enter the backend builder intact. A Python
 # package may require README metadata, native modules, or package assets that
